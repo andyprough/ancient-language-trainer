@@ -1,77 +1,114 @@
 # Ancient Language Trainer
 
-A small, offline-first vocabulary trainer for Biblical Hebrew, Greek, Latin, Aramaic, and other languages. The target browsers are **Pale Moon** and **Basilisk** on Linux (UXP/Goanna). This is an **early prototype**: it uses conservative JavaScript but has **not yet been tested in those two browsers**.
+**Offline vocabulary study for Biblical Hebrew, Greek, Latin, Aramaic, and other languages.**
 
-**Status: v0.1 prototype.** It provides four games, manual screenshot cropping, independent screenshot or typed-text entry on both sides, optional morphology notes, and file-based JSON import/export. Automatically detecting and pairing rows from an entire chapter screenshot is **not implemented yet**.
+Ancient Language Trainer is a lightweight, open-source study program designed to work in **Pale Moon** and **Basilisk** on Linux. It runs locally in the browser, without an account, a web server, or a build step. Build a vocabulary collection from typed text or images cropped from your own study materials, then practice it with several memory games.
 
-## Launch
+**Status:** v0.3.0 (first public release). The main workflows have been tested in Pale Moon and Basilisk on MX Linux; other browsers and operating systems may work but have not received the same testing.
 
-Open `index.html` in Pale Moon or Basilisk. There is no server, network access, package manager, build step, or installation. Files are all relative to `index.html`.
+## Features
 
-## Add vocabulary
+- **Four practice modes:** Memory Match, Flashcards, Multiple Choice, and a 60-second Speed Recognition challenge.
+- **Flexible vocabulary entries:** use typed text or an image independently for both the word/form and the definition/answer. Mix these within the same collection.
+- **Textbook-faithful images:** preserve printed Hebrew vowel points, accents, word forms, and other typography by keeping the actual image crop rather than relying on OCR.
+- **Screenshot Pair Helper:** suggest word/definition pairs from a full-page vocabulary screenshot, review them, and manually correct individual crop rectangles before export.
+- **Direct batch import:** import a Screenshot Pair Helper ZIP, or an approved-batch JSON file, into the main trainer after reviewing the proposed pairs. Exact duplicate entries are skipped rather than replacing existing entries.
+- **Study metadata:** record language, textbook/source, chapter/group, optional grammar/morphology, and notes for each entry.
+- **Hebrew readability control:** adjust displayed Hebrew size; the Large (40 px) option was found comfortable during Biblical Hebrew testing. Ezra SIL is a useful optional system font for properly encoded Unicode Hebrew text.
+- **Daily rewards:** earn points in the games and configure a daily goal and personal reward.
+- **Portable files:** save and reload a study collection as JSON, including any imported images.
 
-1. Choose **Vocabulary > Add vocabulary entry**.
-2. Set the word side to Typed text or Screenshot.
-3. Set the definition side **independently** to Typed text or Screenshot.
-4. Enter optional textbook, chapter, language, grammar/morphology and notes.
-5. Save the entry. Your collection is in memory until you export it.
+## Quick start
 
-For full chapter screenshots, choose **Vocabulary > Crop from chapter screenshot**. Select a screenshot, drag around an individual Hebrew term and click **Use selection as Hebrew / word**; drag around the corresponding English definition and click **Use selection as English / definition**. Then open the entry form, add metadata and save. You may repeat this for the same page without loading it again. This is *manual cropping, not Hebrew OCR*.
+1. Download or clone this repository.
+2. Open `index.html` in **Pale Moon** or **Basilisk**. You can use `file://`; no HTTP server is required.
+3. Choose **Vocabulary > Add vocabulary entry** to create your first word/answer pair.
+4. Add at least two entries, then choose a practice mode from **Games**.
+5. Choose **File > Save collection JSON** and confirm that the file downloaded. Saving is **not automatic**.
 
-Use **File > Save collection JSON** regularly. For safety, verify that the browser actually downloaded the file before closing the tab. Use **File > Open collection JSON** to reload it. This replaces the collection currently in memory (with an unsaved-changes warning). Images are embedded inside the saved JSON, so the file may become large.
+You do **not** need Node.js, npm, a database, or an internet connection to use the application. JavaScript must be enabled in the browser.
 
-The app does not persist to browser localStorage, does not contact any server, and does not upload files. **Your backed-up JSON collection is the source of truth.** Do not store private chapter screenshots in this public Git repository.
+## Add individual vocabulary entries
 
-## Games and reward points
+Choose **Vocabulary > Add vocabulary entry**. Each side of the card can be either:
 
-- **Memory Match:** find word/answer pairs; +8 per pair, +10 completion bonus.
-- **Flashcards:** reveal an answer and self-grade; +4 for each unique known card within a session.
-- **Multiple Choice:** choose the matching answer among vocabulary entries; +10 correct.
-- **Speed Recognition:** multiple-choice answers for 60 seconds; +10 correct.
+- **Typed text**, for a word, definition, or explanatory answer; or
+- **Screenshot/image**, such as a cropped Hebrew word from a PDF or a picture of a printed definition.
 
-The sidebar filters games by language and chapter/group. Games use the same entries with no re-entry. The daily points target and personal reward text are configurable under **Statistics**; progress is exported with the vocabulary. This is a lightweight reward system, not an algorithmically scheduled spaced-repetition implementation.
+You can combine these freely: image-to-image, image-to-text, text-to-image, or text-to-text. Optionally enter language, textbook, chapter, grammar/morphology, and study notes before saving the entry.
 
-## Privacy, copyright, and licensing
+### Why images instead of OCR?
 
-The **application source code** is free software under **GNU GPL version 3 or later** (`GPL-3.0-or-later`). See [`LICENSE`](LICENSE).
+Some textbook PDFs copy Hebrew consonants but omit their vowel points or introduce unwanted spaces. Cropping the original printed word as an image preserves the visible marks exactly. The trainer does not translate, normalize, or silently change the imported vocabulary.
 
-**Your textbook content is not part of the project.** Do not commit or redistribute scanned pages, vocabulary images, answer keys, or copied textbook lists unless their licenses or permissions allow it. Readers should import their own legitimately obtained images locally. The GPL license on the code does **not** license copyrighted images imported by users.
+## Import a whole vocabulary page
 
-The repository deliberately contains no textbook screenshots or proprietary study decks. See `.gitignore`.
+This workflow is designed to reduce the work of entering many words from one page:
 
-## Suggested GitHub setup (from your MX Linux VM)
+1. Open `tools/screenshot-pair-helper.html` in Pale Moon or Basilisk.
+2. Load a screenshot of your vocabulary page and choose **Suggest vocabulary pairs**.
+3. **Review every suggestion.** The detector uses page layout, not OCR. Adjust any Hebrew or definition crop rectangles that are too narrow, too tall, or incorrectly matched; multi-line entries especially deserve checking.
+4. Export the reviewed pairs as a **ZIP**.
+5. Return to the main trainer (`index.html`) and choose **Vocabulary > Import vocabulary batch** (or the **Import batch** button).
+6. Open that ZIP, inspect the preview, choose which entries to include, and assign the language, textbook, and chapter/group. You can also supply individual grammar notes.
+7. Import the approved entries into the current collection, then **File > Save collection JSON**.
 
-After extracting the ZIP, change to its `ancient-language-trainer` folder and run:
+The main trainer can also load an approved-batch JSON produced by `tools/batch-vocabulary-import-preview.html`.
+
+**Important:** Suggested crops are not guaranteed to be perfect on all page layouts. The review and manual correction stage remains essential. Imported entries are added to the current in-memory collection; this is not an automatic backup or a synchronization service.
+
+For detailed import instructions, see [`docs/BATCH-INTEGRATION-README.md`](docs/BATCH-INTEGRATION-README.md) and [`docs/BATCH-REVIEW-README.md`](docs/BATCH-REVIEW-README.md).
+
+## Games and study rewards
+
+| Mode | What it does | Points |
+| --- | --- | --- |
+| Memory Match | Match each vocabulary form to its definition | +8 per pair and +10 for finishing |
+| Flashcards | Recall the answer, reveal it, and self-grade | +4 for each newly marked-known card in a session |
+| Multiple Choice | Choose the matching answer | +10 per correct answer |
+| Speed Recognition | Answer as many recognition questions as you can in 60 seconds | +10 per correct answer |
+
+The sidebar lets you filter by language and chapter/group, or study all entries in the active collection. Configure your daily points goal and reward under **Statistics**.
+
+This release does **not** implement a spaced-repetition scheduling algorithm or a multi-chapter selection manager. Those are possible future improvements.
+
+## Save, back up, and move collections between computers
+
+- Choose **File > Save collection JSON** after importing, editing, or studying. Verify the browser downloaded the file before closing the tab.
+- Choose **File > Open collection JSON** to restore a collection. **Opening a collection replaces the current in-memory collection**, so save your current work first.
+- Each collection JSON contains its images, notes, and saved study settings/progress. Image-heavy collections can produce large files.
+- Keep regular backup copies outside the browser. To study on another machine, move the private collection JSON there and open it in the trainer.
+- GitHub synchronizes the **application source code**, not your personal vocabulary collections.
+
+Study files are handled locally. The application does not upload your vocabulary or require a cloud service.
+
+## Compatibility and development
+
+The project favors conventional HTML, CSS, and browser JavaScript to remain usable on **UXP/Goanna** browsers. In development, the application, screenshot helper, batch import, JSON save/reload, and duplicate handling were tested in Pale Moon and Basilisk on MX Linux.
+
+For contributors who have Node.js installed, the repository includes these optional tests:
 
 ```sh
-gh auth status
-git init -b main
-git add .
-git commit -m "Initial Ancient Language Trainer offline prototype"
-gh repo create andyprough/ancient-language-trainer --public --source=. --remote=origin --push
+node tests/zip-reader.test.js
+node tests/batch-import.test.js
 ```
 
-Review the repo name and visibility before running the `gh repo create` line. It creates a **public** GitHub repository. Do not run it if that repository already exists; if it does, clone it and copy files into that repository instead. You can also create it as a **private** repository initially, then switch it to public later.
+Both tests passed in the project's MX Linux development environments. **Node.js is for testing only**, not normal use; npm installation is not required. A copy of JSZip is included under `vendor/` with its accompanying license information.
 
-## Project design principles
+Please include your browser name/version, operating system, and reproducible steps when reporting a compatibility issue.
 
-1. **Textbook fidelity**: preserve screenshot pixels and user-entered definitions as provided; never invent or silently replace textbook meanings.
-2. **Source-agnostic vocabulary**: the word and answer sides each accept either an image or text.
-3. **Metadata without forcing it into the game question**: language, textbook, chapter, grammar, notes.
-4. **Offline-first and portable**: JSON saves include everything; no account or database required.
-5. **Legacy-browser support**: favor plain HTML/CSS/ES5 JavaScript over framework build stacks.
-6. **Reversible operations**: manual review before accepting imported pairs; explicit save/load.
+## Limitations and future work
 
-## Known limitations / next milestones
+- Suggested screenshot crops require visual review; irregular layouts may need manual correction.
+- The collection is saved explicitly to JSON, not continuously to browser storage.
+- The current sidebar can filter by a single chapter/group or all chapters, but does not yet offer a custom checklist of several chapters for mixed study.
+- Very large image collections need further performance and file-size testing.
+- Improved keyboard accessibility, study-history reporting, and optional spaced-repetition scheduling are potential future enhancements.
 
-- Verify and fix any differences in Pale Moon and Basilisk on the intended MX Linux machines. Chromium-only testing is not enough.
-- Test `file://` JSON downloads/reimports in both target browsers.
-- Add optional automatic *suggested* term/definition region detection for structured textbook pages, always with visual review before saving. No OCR required.
-- Add image rotation, resizing, and rectangle adjustment for tricky page layouts.
-- Add richer answer feedback and stronger scoring safeguards, a study-history dashboard, and optional scheduling.
-- Test very large decks and storage sizes; consider image compression and portable `.zip` collections in a later format revision.
-- Improve keyboard navigation and screen-reader labels.
+## Privacy, textbook copyright, and licensing
 
-## Contributing
+The **application's own source code** is licensed under **GNU GPL version 3 or later** (`GPL-3.0-or-later`); see [`LICENSE`](LICENSE). Bundled third-party software retains its own license terms; see the accompanying license files in `vendor/`.
 
-Issues and pull requests are welcome once the repository is published. Please include your browser name/version and Linux distribution when reporting a compatibility problem. Please do not attach copyrighted textbook scans to public bug reports.
+Textbooks, scanned pages, vocabulary screenshots, answer keys, and user-created study collections are **not** part of this repository and are not licensed by the application's GPL. Please import material you are authorized to use, and do not publish copyrighted textbook material unless you have permission or another legal basis to do so.
+
+Contributions and issue reports are welcome at [the project repository](https://github.com/andyprough/ancient-language-trainer).
