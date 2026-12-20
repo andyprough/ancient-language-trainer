@@ -522,6 +522,7 @@
         if(st!==quizState||!st.answerLock)return;
         st.answerLock=false;
         st.index++;
+        msg('');
         showChoiceQuestion(st);
       });
       choices.appendChild(next);
