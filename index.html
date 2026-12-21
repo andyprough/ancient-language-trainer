@@ -32,6 +32,7 @@
       <button type="button" data-view="batch">Import vocabulary batch...</button>
     </div>
     <div class="menu-popup hidden" id="menu-games" role="group" aria-label="Game actions">
+      <button type="button" data-view="study">Choose study chapters...</button>
       <button type="button" data-view="matching">Memory Match</button>
       <button type="button" data-view="flashcards">Flashcards</button>
       <button type="button" data-view="quiz">Multiple Choice</button>
@@ -52,6 +53,7 @@
         <button type="button" data-view="editor">Add entry</button>
         <button type="button" data-view="importer">Crop page</button>
         <button type="button" data-view="batch">Import batch</button>
+        <button type="button" data-view="study">Study chapters</button>
       </div>
       <div class="daily-reward">
         <h3>Today's study reward</h3>
@@ -168,21 +170,44 @@
         </div>
       </section>
 
+      <section class="view hidden" id="view-study">
+        <h2>Choose chapters for games</h2>
+        <p>Study one chapter, several chapters, or all of them. Each choice includes its language, textbook, and chapter so chapters from different books stay separate.</p>
+        <p class="muted">These choices affect <strong>new games only</strong>, not the vocabulary browser, study scores, or saved collection JSON. The default is all chapters.</p>
+        <div class="toolbar">
+          <button type="button" id="studySelectAll">Use all chapters</button>
+          <button type="button" id="studySelectNone">Clear selection</button>
+          <strong id="studySelectionInfo">All chapters</strong>
+        </div>
+        <div class="study-groups" id="studyGroups"></div>
+        <p class="muted" id="studySelectionWarning"></p>
+        <div class="toolbar">
+          <button type="button" class="primary" data-view="matching">Memory Match</button>
+          <button type="button" data-view="flashcards">Flashcards</button>
+          <button type="button" data-view="quiz">Multiple Choice</button>
+          <button type="button" data-view="speed">Speed Recognition</button>
+        </div>
+      </section>
+
       <section class="view hidden game" id="view-matching">
-        <h2>Memory Match</h2><p>Find each word and its matching definition. Requires at least two study entries in the selected language/group.</p>
+        <p class="game-study-toolbar"><button type="button" data-view="study">Choose chapters</button> <span class="game-study-status">All chapters</span></p>
+        <h2>Memory Match</h2><p>Find each word and its matching definition. Requires at least two entries from your selected chapters.</p>
         <div class="toolbar"><button type="button" class="primary" id="startMatching">New matching game</button><span id="matchInfo"></span></div><div id="matchBoard" class="match-board"></div>
       </section>
       <section class="view hidden game" id="view-flashcards">
+        <p class="game-study-toolbar"><button type="button" data-view="study">Choose chapters</button> <span class="game-study-status">All chapters</span></p>
         <h2>Flashcards</h2><p>Recall the definition before revealing the answer.</p>
         <div class="toolbar"><button type="button" class="primary" id="startFlashcards">Start / restart flashcards</button><span id="flashInfo"></span></div>
         <div class="flashcard" id="flashCard"><p>Press Start to begin.</p></div>
         <div class="toolbar"><button type="button" id="revealFlash">Reveal answer</button><button type="button" id="knownFlash">I knew it (+4)</button><button type="button" id="missedFlash">Review again</button></div>
       </section>
       <section class="view hidden game" id="view-quiz">
+        <p class="game-study-toolbar"><button type="button" data-view="study">Choose chapters</button> <span class="game-study-status">All chapters</span></p>
         <h2>Multiple Choice</h2><p>Choose the matching English definition. Requires at least two entries.</p>
         <div class="toolbar"><button type="button" class="primary" id="startQuiz">Start / restart quiz</button><span id="quizInfo"></span></div><div class="question" id="quizQuestion">Press Start to begin.</div><div class="choices" id="quizChoices"></div>
       </section>
       <section class="view hidden game" id="view-speed">
+        <p class="game-study-toolbar"><button type="button" data-view="study">Choose chapters</button> <span class="game-study-status">All chapters</span></p>
         <h2>Speed Recognition</h2><p>A 60-second recognition challenge using the same vocabulary collection. Answer quickly but accurately.</p>
         <div class="toolbar"><button type="button" class="primary" id="startSpeed">Start 60-second challenge</button><strong id="speedInfo">60 seconds</strong></div><div class="question" id="speedQuestion">Press Start to begin.</div><div class="choices" id="speedChoices"></div>
       </section>
@@ -195,7 +220,7 @@
       <section class="view hidden" id="view-help">
         <h2>Help and privacy</h2>
         <h3>Getting started</h3>
-        <ol><li>Choose Vocabulary &gt; Import vocabulary batch to review and add Screenshot Pair Helper ZIPs (or approved-batch JSON files) without replacing existing entries.</li><li>Choose Vocabulary &gt; Add vocabulary entry for a word screenshot, typed word, typed answer, or answer screenshot.</li><li>Choose Vocabulary &gt; Crop from screenshot for manual selection from a larger textbook page. Drag across the image to select the content, then assign it to either side.</li><li>Save the entry. Create at least two entries to use Memory Match and Multiple Choice.</li><li>Choose File &gt; Save collection JSON regularly. Opening a JSON file will replace the current in-memory collection.</li></ol>
+        <ol><li>Choose Vocabulary &gt; Import vocabulary batch to review and add Screenshot Pair Helper ZIPs (or approved-batch JSON files) without replacing existing entries.</li><li>Choose Vocabulary &gt; Add vocabulary entry for a word screenshot, typed word, typed answer, or answer screenshot.</li><li>Choose Vocabulary &gt; Crop from screenshot for manual selection from a larger textbook page. Drag across the image to select the content, then assign it to either side.</li><li>Save the entry. Create at least two entries to use Memory Match and Multiple Choice.</li><li>Choose Games &gt; Choose study chapters to practice one, several, or all chapters without changing the collection.</li><li>Choose File &gt; Save collection JSON regularly. Opening a JSON file will replace the current in-memory collection.</li></ol>
         <h3>Local files and copyright</h3>
         <p>No uploads or web services are used. Your local study collection may contain textbook images; keep those personal materials outside the public source-code repository unless you have distribution permission.</p>
         <h3>Compatibility</h3><p>Designed with conservative JavaScript for Pale Moon and Basilisk (UXP/Goanna); verification on those actual browsers is still required. Local-file download behavior differs between browsers, so test Save and Open before entering a large number of entries.</p>
@@ -208,6 +233,7 @@
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/alt-pair-zip-reader.js"></script>
   <script src="assets/alt-batch-core.js"></script>
+  <script src="assets/alt-study-selection.js"></script>
   <script src="assets/app.js"></script>
   <script src="assets/alt-readability.js"></script>
 </body>

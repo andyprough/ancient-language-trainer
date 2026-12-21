@@ -54,24 +54,25 @@ input[type=number] { width: 78px; }
 <div class="row">
 <label><span>Vocabulary layout</span><select id="layout"><option value="two">Two columns</option><option value="one">One column</option></select></label>
 <label><span>Vocabulary starts at (% of page height)</span><input id="startY" type="number" min="0" max="90" value="34"></label>
+<label><span>Vocabulary ends at (% of page height)</span><input id="endY" type="number" min="10" max="100" value="100"></label>
 <label><span>Between columns (% of width)</span><input id="split" type="number" min="40" max="60" value="50"></label>
 <label><span>Darkness threshold (0-255)</span><input id="threshold" type="number" min="40" max="230" value="155"></label>
 </div>
-<div class="row toolbar"><button id="analyze" class="primary" disabled>Suggest vocabulary pairs</button><span class="small">Use the numbered suggestions as a starting point, not as verified vocabulary.</span></div>
+<div class="row toolbar"><button id="analyze" class="primary" disabled>Suggest vocabulary pairs</button><span class="small">Use the numbered suggestions as a starting point, not as verified vocabulary. Adjust the start/end percentages to include only the vocabulary list.</span></div>
 <div id="message" class="notice" role="status">Choose an image to begin.</div>
 </section>
 <section id="preview" class="panel">
 <h2>2. Review or correct the crop rectangles</h2>
-<p class="small">Choose a pair below, then select <strong>Draw English crop</strong> or <strong>Draw Hebrew crop</strong>. Drag a rectangle around the desired portion of the original page. The blue rectangle indicates English; orange indicates Hebrew. You can remove unwanted suggestions and add missed ones.</p>
+<p class="small">Choose a pair below, then select <strong>Draw English crop</strong> or <strong>Draw Hebrew crop</strong>. Drag a rectangle around the desired portion of the original page. The blue rectangle indicates English; orange indicates Hebrew. You can remove unwanted suggestions and add missed ones. For each missed vocabulary item, click <strong>Add another pair</strong> once, draw its English crop, then draw its Hebrew crop. Each click creates a new numbered pair; it does not replace an earlier pair.</p>
 <div class="row toolbar">
 <button id="drawEnglish">Draw English crop</button>
 <button id="drawHebrew">Draw Hebrew crop</button>
-<button id="addPair">Add a blank pair</button>
+<button id="addPair">Add another pair</button>
 <button id="cancelDraw">Stop drawing</button>
 <span id="drawHint" class="small"></span>
 </div>
 <canvas id="pageCanvas" aria-label="Screenshot with editable crop rectangles"></canvas>
-<p class="small">Hebrew suggestions include a little extra room at the left to preserve short dashes. If your textbook uses unusual spacing or extra leader dots appear, manually adjust the rectangles before export.</p>
+<p class="small">Hebrew suggestions include a little extra room at the left to preserve short dashes. The two-column detector looks for English text and leader dots in each half independently. Adjust the start/end percentages to exclude chapter headings or explanatory notes, then manually correct any remaining boundaries.</p>
 </section>
 <section id="results" class="panel hidden">
 <h2>3. Approve the suggested pairs</h2>
@@ -88,7 +89,7 @@ input[type=number] { width: 78px; }
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var image = new Image(), W = 0, H = 0, pixels = null;
-var pairs = [], selected = -1, drawMode = '', dragging = false, fromX = 0, fromY = 0, liveRect = null;
+var pairs = [], selectedId = null, nextPairId = 1, drawMode = '', dragging = false, fromX = 0, fromY = 0, liveRect = null, vocabularyEndY = 0;
 var canvas = $('pageCanvas'), ctx = canvas.getContext('2d');
 var fileName = '', inkThreshold = 155;
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -96,6 +97,24 @@ function msg(s) { $('message').textContent = s; }
 function rect(x,y,w,h) { return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }; }
 function validRect(r) { return r && r.w >= 2 && r.h >= 2; }
 function copyRect(r) { return rect(r.x,r.y,r.w,r.h); }
+function selectedPairIndex() {
+  var i;
+  for (i=0;i<pairs.length;i++) if (pairs[i].id===selectedId) return i;
+  return -1;
+}
+function selectedPair() {
+  var i=selectedPairIndex();
+  return i>=0 ? pairs[i] : null;
+}
+function assignPairIds(list) {
+  var i;
+  for (i=0;i<list.length;i++) list[i].id=nextPairId++;
+}
+function appendManualPair(list,id) {
+  var p={id:id,english:null,hebrew:null,keep:true,side:'manual'};
+  list.push(p);
+  return p;
+}
 function ink(x,y) {
   if (x < 0 || x >= W || y < 0 || y >= H) return false;
   var p = (Math.floor(y)*W + Math.floor(x))*4;
@@ -112,7 +131,7 @@ function openFile(file) {
       ctx.drawImage(image,0,0);
       try { pixels = ctx.getImageData(0,0,W,H).data; }
       catch (e) { msg('Cannot read image pixels in this browser: ' + e.message); return; }
-      pairs = []; selected = -1; drawMode = '';
+      pairs = []; selectedId = null; nextPairId = 1; drawMode = '';
       $('preview').style.display = 'block'; $('results').className = 'panel hidden';
       $('analyze').disabled = false;
       paint(); msg('Loaded ' + fileName + ' (' + W + ' x ' + H + '). Choose Suggest vocabulary pairs.');
@@ -123,15 +142,16 @@ function openFile(file) {
   fileName = file.name || 'screenshot';
   reader.readAsDataURL(file);
 }
-function inkRunRows(x0,x1,yStart) {
+function inkRunRows(x0,x1,yStart,yEnd) {
   var yes = [], y,x,n,step = (x1-x0 > 180 ? 2 : 1);
-  for (y=yStart; y<H-3; y++) {
+  yEnd=clamp(yEnd || H-3,yStart+1,H-3);
+  for (y=yStart; y<yEnd; y++) {
     n=0;
     for (x=x0; x<x1; x+=step) if (ink(x,y)) n++;
     yes[y] = n >= 2;
   }
   var rows = [], start = -1, end = -1;
-  for (y=yStart; y<H-2; y++) {
+  for (y=yStart; y<yEnd-1; y++) {
     if (yes[y]) { if (start<0) start=y; end=y; }
     else if (start>=0 && y-end>3) {
       if (end-start>=5) rows.push({ top:start, bottom:end, mid:Math.round((start+end)/2) });
@@ -191,7 +211,7 @@ function cropBounds(x0,x1,y0,y1,leftPadding) {
 function hebrewRowBreak(L,R,previous,next) {
   var width=R-L;
   var lo=clamp(previous.bottom+2,0,H-1);
-  var hi=clamp(next.top-3,lo,H-1);
+  var hi=clamp(next.top-3,lo,(vocabularyEndY || H-1));
   var fallback=Math.round(previous.mid*.5+next.mid*.5);
   if(hi-lo < 6) return fallback;
   var left=Math.floor(L+width*.52), right=Math.floor(R-width*.025);
@@ -216,14 +236,14 @@ function hebrewRowBreak(L,R,previous,next) {
   if(lastRun) return Math.round((lastRun.start+lastRun.end)/2);
   return fallback;
 }
-function analyzeColumn(L,R,yStart) {
+function analyzeColumn(L,R,yStart,anchors) {
   var wid=R-L;
-  var anchors=inkRunRows(Math.floor(L+wid*.03),Math.floor(L+wid*.31),yStart);
+  anchors=anchors || inkRunRows(Math.floor(L+wid*.03),Math.floor(L+wid*.31),yStart,vocabularyEndY || H-3);
   var output=[], i, top,bot, en,he, one, span, separators=[];
   for(i=0;i<anchors.length-1;i++) separators.push(hebrewRowBreak(L,R,anchors[i],anchors[i+1]));
   for(i=0;i<anchors.length;i++) {
     top = i===0 ? Math.max(yStart, Math.round(anchors[i].mid - (anchors.length>1?(anchors[i+1].mid-anchors[i].mid)*.52:16))) : separators[i-1];
-    bot = i===anchors.length-1 ? H-3 : separators[i];
+    bot = i===anchors.length-1 ? (vocabularyEndY || H-3) : separators[i];
     if(bot-top<8) continue;
     span = englishSpan(L,R,top,bot);
     en = cropBounds(span[0]-2,span[1]+2,top,bot);
@@ -238,15 +258,54 @@ function analyzeColumn(L,R,yStart) {
   }
   return output;
 }
+function removeLeadingHeadingAnchor(primary,reference) {
+  /* Some chapter pages have a bold 'Vocabulary' heading above the first
+     left-column entry. If the second left anchor lines up with the first
+     right-column anchor, the unmatched earlier left anchor is that heading. */
+  if (primary.length>1 && reference.length>0 &&
+      primary[0].mid < reference[0].mid-18 &&
+      Math.abs(primary[1].mid-reference[0].mid)<=18) return primary.slice(1);
+  return primary;
+}
+function getTwoColumnAnchors(start,end) {
+  /* The left and right English columns are not symmetrically positioned in
+     every Primer chapter. Scan the English/leader area in each half instead
+     of assuming both start at 3%-31% of their half. Keep Hebrew out of these
+     anchor bands so a two-line pointed form does not become a second entry. */
+  var left=inkRunRows(Math.round(W*.05),Math.round(W*.32),start,end);
+  var right=inkRunRows(Math.round(W*.55),Math.round(W*.78),start,end);
+  var leftWide,rightWide;
+  /* Sparse layouts get one wider fallback band. */
+  if(left.length<4) {
+    leftWide=inkRunRows(Math.round(W*.05),Math.round(W*.39),start,end);
+    if(leftWide.length>left.length) left=leftWide;
+  }
+  if(right.length<4) {
+    rightWide=inkRunRows(Math.round(W*.55),Math.round(W*.82),start,end);
+    if(rightWide.length>right.length) right=rightWide;
+  }
+  left=removeLeadingHeadingAnchor(left,right);
+  right=removeLeadingHeadingAnchor(right,left);
+  return {left:left,right:right};
+}
 function suggest() {
   if (!pixels) return;
   inkThreshold=clamp(parseInt($('threshold').value,10)||155,40,230);
   var start=clamp(Math.round(H*(parseFloat($('startY').value)||0)/100),0,H-10);
+  var end=clamp(Math.round(H*(parseFloat($('endY').value)||100)/100),start+10,H-3);
+  vocabularyEndY=end;
   var spl=clamp(Math.round(W*(parseFloat($('split').value)||50)/100),W*.35,W*.65);
-  var columns=$('layout').value;
-  pairs=columns==='two' ? analyzeColumn(0,spl,start).concat(analyzeColumn(spl,W,start)) : analyzeColumn(0,W,start);
-  /* In the typical two-column page, read the left column first, then right. */
-  selected=pairs.length ? 0 : -1;
+  var columns=$('layout').value,anchors;
+  if(columns==='two') {
+    anchors=getTwoColumnAnchors(start,end);
+    pairs=analyzeColumn(0,spl,start,anchors.left).concat(analyzeColumn(spl,W,start,anchors.right));
+  } else {
+    anchors=inkRunRows(Math.round(W*.05),Math.round(W*.42),start,end);
+    pairs=analyzeColumn(0,W,start,anchors);
+  }
+  nextPairId=1; assignPairIds(pairs);
+  /* Read the left column first, then the right column. */
+  selectedId=pairs.length ? pairs[0].id : null;
   drawMode='';
   paint(); renderPairs();
   msg('Suggested ' + pairs.length + ' pairs. They are NOT verified: inspect the previews and correct boundaries before exporting.');
@@ -254,8 +313,8 @@ function suggest() {
 function paint() {
   if (!W) return;
   ctx.clearRect(0,0,W,H); ctx.drawImage(image,0,0);
-  if(selected<0 || !pairs[selected]) return;
-  var p=pairs[selected];
+  var p=selectedPair();
+  if(!p) return;
   function stroke(r,color) { if(!validRect(r))return; ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,Math.round(W/700));ctx.strokeRect(r.x,r.y,r.w,r.h); }
   stroke(p.english,'#0877bc'); stroke(p.hebrew,'#d35400');
   if(liveRect) stroke(liveRect,drawMode==='english'?'#0877bc':'#d35400');
@@ -266,7 +325,7 @@ function point(ev) {
 }
 function drawnRect(a,b,c,d) { return rect(Math.min(a,c),Math.min(b,d),Math.abs(c-a),Math.abs(d-b)); }
 canvas.addEventListener('mousedown',function(ev){
-  if(!drawMode||selected<0)return;
+  if(!drawMode||!selectedPair())return;
   var p=point(ev);dragging=true;fromX=p.x;fromY=p.y;liveRect=null;ev.preventDefault();
 });
 canvas.addEventListener('mousemove',function(ev){
@@ -274,7 +333,12 @@ canvas.addEventListener('mousemove',function(ev){
 });
 window.addEventListener('mouseup',function(ev){
   if(!dragging)return;dragging=false;var p=point(ev);var r=drawnRect(fromX,fromY,p.x,p.y);
-  if(validRect(r)&&pairs[selected]) pairs[selected][drawMode]=r;
+  var p=selectedPair();
+  if(validRect(r)&&p) {
+    p[drawMode]=r;
+    if(drawMode==='english') { drawMode='hebrew'; $('drawHint').textContent='English crop saved. Now draw the Hebrew crop for this pair.'; }
+    else if(drawMode==='hebrew') { drawMode=''; $('drawHint').textContent='Both crops saved. Click Add another pair for the next vocabulary item.'; }
+  }
   liveRect=null;paint();renderPairs();
 });
 function makeCropData(r) {
@@ -287,28 +351,31 @@ function node(tag,className,text) {var n=document.createElement(tag);if(classNam
 function renderPairs(){
   var area=$('pairs');while(area.firstChild)area.removeChild(area.firstChild);
   $('results').className = pairs.length ? 'panel' : 'panel hidden';
-  $('summary').textContent=pairs.length+' suggested pairs ('+pairs.filter(function(p){return p.keep;}).length+' approved).';
+  $('summary').textContent=pairs.length+' pairs ('+pairs.filter(function(p){return p.keep;}).length+' selected; '+pairs.filter(function(p){return p.side==='manual';}).length+' manually added).';
   pairs.forEach(function(p,i){
-    var wrap=node('div','pair'+(i===selected?' selected':''));
+    var wrap=node('div','pair'+(p.id===selectedId?' selected':''));
     var head=node('div','pairHead');
     var box=document.createElement('input');box.type='checkbox';box.checked=p.keep;
     box.onchange=function(){p.keep=box.checked;renderPairs();};
     head.appendChild(box);head.appendChild(node('strong','', 'Pair '+(i+1)+' ('+p.side+' column)'));
-    var edit=node('button','',i===selected?'Selected':'Select / correct');
-    edit.onclick=function(){selected=i;drawMode='';paint();renderPairs();};head.appendChild(edit);
+    var edit=node('button','',p.id===selectedId?'Selected':'Select / correct');
+    edit.onclick=function(){selectedId=p.id;drawMode='';paint();renderPairs();};head.appendChild(edit);
     var remove=node('button','','Remove');
-    remove.onclick=function(){pairs.splice(i,1);selected=clamp(selected,0,pairs.length-1);if(!pairs.length)selected=-1;paint();renderPairs();};head.appendChild(remove);
+    remove.onclick=function(){var wasSelected=(selectedId===p.id);pairs.splice(i,1);if(wasSelected)selectedId=pairs.length?pairs[Math.min(i,pairs.length-1)].id:null;paint();renderPairs();};head.appendChild(remove);
     wrap.appendChild(head);
     var data=node('div','pairData');
     [['English definition',p.english],['Hebrew word / form',p.hebrew]].forEach(function(item){
       var col=node('div','');col.appendChild(node('div','cropLabel',item[0]));
-      var field=node('div','crop');var img=node('img');img.alt=item[0]+' crop '+(i+1);img.src=makeCropData(item[1]);field.appendChild(img);col.appendChild(field);data.appendChild(col);
+      var field=node('div','crop');
+      if(validRect(item[1])) { var img=node('img');img.alt=item[0]+' crop '+(i+1);img.src=makeCropData(item[1]);field.appendChild(img); }
+      else { field.appendChild(node('span','small','Not cropped yet - draw this rectangle on the page above.')); }
+      col.appendChild(field);data.appendChild(col);
     });
     wrap.appendChild(data);area.appendChild(wrap);
   });
 }
 function setMode(mode){
-  if(selected<0){msg('Select or add a pair before adjusting rectangles.');return;}
+  if(!selectedPair()){msg('Select or add a pair before adjusting rectangles.');return;}
   drawMode=mode;$('drawHint').textContent=mode?'Drag a rectangle for '+mode+' on the page image.':'Drawing stopped.';
 }
 function downloadBlob(blob,name){
@@ -369,8 +436,12 @@ $('drawHebrew').addEventListener('click',function(){setMode('hebrew');});
 $('cancelDraw').addEventListener('click',function(){setMode('');});
 $('addPair').addEventListener('click',function(){
   if(!W)return;
-  pairs.push({english:rect(W*.02,H*.35,W*.22,H*.09),hebrew:rect(W*.26,H*.35,W*.22,H*.09),keep:true,side:'manual'});
-  selected=pairs.length-1;setMode('english');paint();renderPairs();
+  var p=appendManualPair(pairs,nextPairId++);
+  selectedId=p.id;
+  setMode('english');
+  $('drawHint').textContent='New manual pair '+p.id+' added at the end. Draw its English crop, then its Hebrew crop. Click Add another pair to create the next entry.';
+  paint();renderPairs();
+  msg('Added a new manual pair ('+pairs.length+' total). Earlier pairs were left unchanged.');
 });
 $('downloadZip').addEventListener('click',exportAll);
 }());

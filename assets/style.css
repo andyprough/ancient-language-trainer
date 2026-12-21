@@ -81,3 +81,42 @@ footer { text-align: center; color: #6b777f; font-size: 12px; padding: 15px 12px
 .batch-image-box img { display: block; max-height: 140px; max-width: 100%; object-fit: contain; }
 #batchStatus { overflow-wrap: anywhere; }
 @media(max-width:760px) { .batch-pair { grid-template-columns: 1fr; } }
+
+/* v0.4: independent per-session multi-chapter selection. */
+.study-groups { border: 1px solid #c9d4dc; border-radius: 5px; padding: 5px 12px; max-height: 470px; overflow: auto; }
+.study-group { display: flex; align-items: flex-start; gap: 10px; padding: 9px 5px; border-bottom: 1px solid #e0e6ea; cursor: pointer; margin: 0; font-weight: normal; font-size: 14px; }
+.study-group:last-child { border-bottom: 0; }
+.study-group input { flex: none; margin-top: 4px; }
+.study-group strong { display: block; }
+.study-group small { display: block; color: #62717d; font-size: 12px; }
+.game-study-toolbar { padding: 8px 10px; border: 1px solid #d7e1e9; background: #f5f8fa; margin: 0 0 14px; }
+.game-study-toolbar button { margin-right: 8px; }
+.game-study-status { font-size: 13px; color: #536474; }
+
+
+/* v0.4 Multiple Choice: show the correct pair after a mistake. */
+#quizChoices .quiz-answer-review {
+  grid-column: 1 / -1;
+  border: 2px solid #80ad8f;
+  background: #f1faf4;
+  border-radius: 5px;
+  padding: 14px;
+}
+#quizChoices .quiz-answer-heading { font-size: 17px; font-weight: bold; margin: 0 0 10px; }
+#quizChoices .quiz-answer-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#quizChoices .quiz-answer-side { background: white; border: 1px solid #b7ccbf; padding: 12px; min-width: 0; }
+#quizChoices .quiz-answer-label { color: #52675a; font-size: 13px; font-weight: bold; margin-bottom: 7px; }
+#quizChoices .quiz-answer-face { min-height: 65px; display: flex; justify-content: center; align-items: center; font-size: 23px; text-align: center; overflow: hidden; }
+#quizChoices .quiz-answer-face img { max-height: 155px; max-width: 100%; object-fit: contain; }
+#quizChoices button.quiz-next-question {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  background: #205888;
+  color: white;
+  border-color: #164465;
+}
+#quizChoices button.quiz-next-question:hover,
+#quizChoices button.quiz-next-question:focus { background: #164465; }
+@media (max-width: 760px) {
+  #quizChoices .quiz-answer-pair { grid-template-columns: 1fr; }
+}

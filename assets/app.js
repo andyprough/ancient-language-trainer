@@ -18,6 +18,9 @@
   var speedTimer = null;
   var batchPending = null;
   var batchLoading = false;
+  // Session-only game selection; version-1 collections are unchanged.
+  var studyMode = 'all';
+  var studyChosen = {};
 
   function el(id) { return document.getElementById(id); }
   function blankModel() { return {format: 'ancient-language-trainer', version: 1, name: 'My Ancient Languages', entries: [], scores: {}, settings: {goal: 100, reward: 'Enjoy a tasty snack!'}}; }
@@ -33,12 +36,13 @@
   function promptDiscard() { return !dirty || window.confirm('You have unsaved changes. Discard them and open another collection?'); }
   function setVisible(id, visible) { if (visible) el(id).classList.remove('hidden'); else el(id).classList.add('hidden'); }
   function showView(name) {
-    var names = ['entries','editor','importer','batch','matching','flashcards','quiz','speed','statistics','help'];
+    var names = ['entries','editor','importer','batch','study','matching','flashcards','quiz','speed','statistics','help'];
     var i;
     for (i = 0; i < names.length; i++) setVisible('view-' + names[i], names[i] === name);
     hideMenus();
     if (name !== 'speed' && speedTimer) stopSpeed(false);
     if (name === 'statistics') renderStats();
+    if (name === 'study') renderStudySelection();
     if (name === 'entries') renderTable();
   }
   function hideMenus() {
@@ -136,7 +140,7 @@
     el('emptyNotice').textContent = rows.length ? '' : 'No entries in this selection. Add vocabulary or change the filters.';
     el('entryCount').textContent = rows.length + ' entr' + (rows.length === 1 ? 'y' : 'ies');
   }
-  function refresh() { renderTable(); renderReward(); renderStats(); el('collectionTitle').value = model.name; }
+  function refresh() { renderTable(); renderReward(); renderStats(); renderStudySelection(); el('collectionTitle').value = model.name; }
   function readImage(file, callback) {
     if (!file) return;
     if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 12000000) { msg('Choose a PNG, JPG, GIF, or WebP image smaller than 12 MB.'); return; }
@@ -205,7 +209,7 @@
     if(!file || file.size > 45000000) { msg('Choose a collection JSON smaller than 45 MB.');return; }
     var reader = new FileReader();
     reader.onload = function(){
-      try { var data = validateModel(JSON.parse(reader.result)); if(!promptDiscard())return; model=data;clearBatch();dirty=false;el('fileState').textContent='Loaded collection'; resetEditor(false); refresh();showView('entries');msg('Collection loaded: '+model.entries.length+' vocabulary entries.'); }
+      try { var data = validateModel(JSON.parse(reader.result)); if(!promptDiscard())return; model=data;clearBatch();resetStudySelection();dirty=false;el('fileState').textContent='Loaded collection'; resetEditor(false); refresh();showView('entries');msg('Collection loaded: '+model.entries.length+' vocabulary entries.'); }
       catch(ex){msg('Import failed: '+ex.message);}
     };
     reader.onerror=function(){msg('Could not read the collection JSON.');};reader.readAsText(file);
@@ -316,6 +320,42 @@
     } catch(err) { batchMsg('Import not completed: '+err.message); }
   }
 
+  function resetStudySelection() { studyMode='all'; studyChosen={}; }
+  function selectedStudyEntries() {
+    return window.ALTStudySelection.filtered(model.entries,studyMode,studyChosen);
+  }
+  function renderStudySelection() {
+    var groups=window.ALTStudySelection.groups(model.entries),box=el('studyGroups'),i,g;
+    var selected=selectedStudyEntries();
+    var totalGroups=0;
+    for(i=0;i<groups.length;i++)if(studyMode==='all'||studyChosen[groups[i].key])totalGroups++;
+    var summary=(studyMode==='all'?'All ':'')+totalGroups+' of '+groups.length+' chapter group(s), '+selected.length+' of '+model.entries.length+' entries';
+    el('studySelectionInfo').textContent=summary;
+    var gameLabels=document.querySelectorAll('.game-study-status');
+    for(i=0;i<gameLabels.length;i++)gameLabels[i].textContent=summary;
+    var warning=el('studySelectionWarning');
+    warning.textContent=!groups.length?'No vocabulary loaded yet. Import a chapter first.':!selected.length?'No chapters selected. Choose at least one chapter before starting a game.':'Your selection will be used when you start a new game.';
+    clear(box);
+    for(i=0;i<groups.length;i++)(function(group){
+      var label=create('label','study-group'),check=create('input');
+      check.type='checkbox';check.checked=studyMode==='all'||!!studyChosen[group.key];
+      check.addEventListener('change',function(){
+        if(studyMode==='all') {
+          studyMode='custom';studyChosen={};
+          for(var j=0;j<groups.length;j++)studyChosen[groups[j].key]=true;
+        }
+        if(this.checked)studyChosen[group.key]=true;
+        else delete studyChosen[group.key];
+        renderStudySelection();
+      });
+      label.appendChild(check);
+      var detail=create('span');
+      detail.appendChild(create('strong','',group.chapter||'Unsorted / no chapter'));
+      detail.appendChild(create('small','',(group.language||'Unspecified language')+' - '+(group.textbook||'Unspecified textbook')+' - '+group.count+' entr'+(group.count===1?'y':'ies')));
+      label.appendChild(detail);box.appendChild(label);
+    })(groups[i]);
+  }
+
   function todayPoints() { return model.scores[localDay()] || 0; }
   function addPoints(amount) { var key=localDay(); model.scores[key]=(model.scores[key]||0)+amount;markDirty();renderReward();renderStats(); }
   function renderReward() {
@@ -369,8 +409,8 @@
   }
 
   function studySet(minimum) {
-    var items=filteredEntries();
-    if(items.length<minimum){msg('Add at least '+minimum+' entries to this language/chapter selection, or choose All chapters.');return null;}
+    var items=selectedStudyEntries();
+    if(items.length<minimum){msg('Only '+items.length+' study entries selected. Choose at least '+minimum+' entries using Games > Choose study chapters.');return null;}
     return shuffle(items);
   }
   function startMatching() {
@@ -451,6 +491,44 @@
   function submitChoice(st,target,choice) {
     if(st.answerLock)return;
     if(st.mode==='speed'&&(!speedState||!speedTimer))return;
+    if(st.mode==='quiz'&&target.id!==choice.id){
+      // A quiz mistake pauses the question for one correct-answer review.
+      // No score is awarded and the answer cannot be submitted twice.
+      st.answerLock=true;
+      msg('Not quite. Review the correct word and definition, then choose Next question.');
+      var choices=el('quizChoices');
+      clear(choices);
+      var review=create('div','quiz-answer-review');
+      review.setAttribute('role','status');
+      review.appendChild(create('p','quiz-answer-heading','Correct answer:'));
+      var pair=create('div','quiz-answer-pair');
+      var word=create('div','quiz-answer-side');
+      var answer=create('div','quiz-answer-side');
+      word.appendChild(create('div','quiz-answer-label','Word / form'));
+      answer.appendChild(create('div','quiz-answer-label','English definition / answer'));
+      var wordFace=create('div','quiz-answer-face');
+      var answerFace=create('div','quiz-answer-face');
+      renderFace(wordFace,target.word,true);
+      renderFace(answerFace,target.answer,true);
+      word.appendChild(wordFace);
+      answer.appendChild(answerFace);
+      pair.appendChild(word);
+      pair.appendChild(answer);
+      review.appendChild(pair);
+      choices.appendChild(review);
+      var next=create('button','primary quiz-next-question','Next question');
+      next.type='button';
+      next.addEventListener('click',function(){
+        if(st!==quizState||!st.answerLock)return;
+        st.answerLock=false;
+        st.index++;
+        msg('');
+        showChoiceQuestion(st);
+      });
+      choices.appendChild(next);
+      return;
+    }
+
     if(target.id===choice.id){st.correct++;addPoints(10);msg('Correct! +10 points.');}
     else msg('Not quite. Keep practicing.');
     st.index++;showChoiceQuestion(st);
@@ -485,7 +563,7 @@
   }
   function init() {
     bindClicks();
-    el('newCollection').addEventListener('click',function(){if(!promptDiscard())return;model=blankModel();clearBatch();dirty=false;el('fileState').textContent='New unsaved collection';resetEditor(false);refresh();showView('entries');msg('Blank collection started.');});
+    el('newCollection').addEventListener('click',function(){if(!promptDiscard())return;model=blankModel();clearBatch();resetStudySelection();dirty=false;el('fileState').textContent='New unsaved collection';resetEditor(false);refresh();showView('entries');msg('Blank collection started.');});
     el('loadCollection').addEventListener('click',function(){hideMenus();el('collectionFile').click();});
     el('collectionFile').addEventListener('change',function(){if(this.files.length)readCollection(this.files[0]);this.value='';});
     el('saveCollection').addEventListener('click',function(){hideMenus();downloadCollection();});
@@ -503,6 +581,8 @@
     el('batchSelectAll').addEventListener('click',function(){selectBatchAll(true);});
     el('batchSelectNone').addEventListener('click',function(){selectBatchAll(false);});
     el('batchImport').addEventListener('click',importBatch);
+    el('studySelectAll').addEventListener('click',function(){studyMode='all';studyChosen={};renderStudySelection();});
+    el('studySelectNone').addEventListener('click',function(){studyMode='custom';studyChosen={};renderStudySelection();});
     el('collectionTitle').addEventListener('change',function(){model.name=trimmed(this.value)||model.name;markDirty();});
     el('languageFilter').addEventListener('change',renderTable);el('chapterFilter').addEventListener('change',renderTable);
     el('sourceMode').addEventListener('change',function(){setSideMode('source');});

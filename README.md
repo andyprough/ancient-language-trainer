@@ -4,7 +4,48 @@
 
 Ancient Language Trainer is a lightweight, open-source study program designed to work in **Pale Moon** and **Basilisk** on Linux. It runs locally in the browser, without an account, a web server, or a build step. Build a vocabulary collection from typed text or images cropped from your own study materials, then practice it with several memory games.
 
-**Status:** v0.3.0 (first public release). The main workflows have been tested in Pale Moon and Basilisk on MX Linux; other browsers and operating systems may work but have not received the same testing.
+**Status:** v0.4.0
+
+## What's new in v0.4.0
+
+Version 0.4 builds on the offline screenshot-based vocabulary tools introduced in v0.3, with better chapter-focused study and more useful Multiple Choice feedback.
+
+### Choose chapters for a study session
+
+- Use **Games > Choose study chapters** (or **Study chapters** in the sidebar) to study one, several, or all available chapter groups.
+- Chapters from different textbooks remain distinguishable, even when they share a chapter number.
+- The selection controls which vocabulary enters a game session. It does not delete entries, alter scores already recorded, or change the saved collection's version-1 JSON structure.
+
+### Review mistakes in Multiple Choice
+
+- A correct choice advances the quiz as before.
+- An incorrect choice reveals the correct **word/form and English definition together**, using the original text or image content from your collection.
+- The answer remains visible until you choose **Next question**; continuing clears the old mistake message.
+- The game does not offer a second attempt at the same question. Speed Recognition is unchanged.
+
+### Better Screenshot Pair Helper
+
+- Two-column suggestions examine each side of the vocabulary list independently.
+- **Vocabulary starts at** and **Vocabulary ends at** controls help exclude headings, footnotes, and other material.
+- You can correct individual crop rectangles and add missing Hebrew/English pairs manually without overwriting previously added pairs.
+- Export the checked, reviewed pairs as a ZIP, then choose **Vocabulary > Import vocabulary batch** in the trainer.
+- The helper does **not** perform OCR. Keep original printed Hebrew consonants and vowel points by using the screenshot crops and reviewing each pair before import.
+
+### Compatibility, privacy, and tests
+
+- Tested in **Pale Moon** and **Basilisk** on MX Linux. The application runs locally from `index.html`, with no server, account, npm, or build step required.
+- The v0.4 improvements preserve the existing collection JSON format. Save collections with **File > Save collection JSON**; browser state is not a substitute for a downloaded backup.
+- Your textbook screenshots and personal vocabulary collections belong outside the public source repository. Only import materials you have the right to use.
+- Developers can run the optional tests with Node.js (no npm required):
+
+  ```sh
+  node tests/multiple-choice-message-reset.test.js
+  node tests/multiple-choice-answer-reveal.test.js
+  node tests/study-selection.test.js
+  node tests/screenshot-helper-regression.test.js
+  node tests/zip-reader.test.js
+  node tests/batch-import.test.js
+  ```
 
 ## Features
 
